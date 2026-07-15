@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slice House — Pizza, ordered simply</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Karla:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --dough:#FBF3E7;
+    --dough-dim:#F3E6D2;
+    --crust:#3A2317;
+    --crust-soft:#6B4D3A;
+    --tomato:#C1442D;
+    --tomato-dark:#96331F;
+    --basil:#4F7942;
+    --line: rgba(58,35,23,0.15);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--dough); color:var(--crust); font-family:'Karla', sans-serif; line-height:1.5;}
+  h1,h2,h3{font-family:'Fraunces', serif; font-weight:600;}
+  .mono{font-family:'JetBrains Mono', monospace; letter-spacing:0.02em; text-transform:uppercase;}
+  a{color:inherit;}
+  :focus-visible{outline:3px solid var(--tomato); outline-offset:2px;}
+
+  header{
+    padding:20px 6%;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:2px solid var(--crust);
+    position:sticky; top:0; background:var(--dough); z-index:50;
+  }
+  .brand{font-family:'Fraunces', serif; font-weight:700; font-size:1.4rem; display:flex; align-items:center; gap:8px;}
+  #apiStatus{font-size:0.72rem;}
+  #apiStatus.ok{color:var(--basil);} #apiStatus.bad{color:var(--tomato);}
+  .cart-toggle{
+    background:var(--crust); color:var(--dough); border:none;
+    padding:10px 18px; font-weight:700; cursor:pointer; border-radius:2px;
+    font-size:0.9rem;
+  }
+
+  .hero{padding:64px 6% 40px; max-width:760px;}
+  .eyebrow{font-size:0.78rem; color:var(--tomato); margin-bottom:12px; display:flex; align-items:center; gap:10px;}
+  .eyebrow::before{content:''; width:26px; height:1px; background:var(--tomato);}
+  .hero h1{font-size:clamp(2rem, 5vw, 3.2rem); max-width:14ch;}
+  .hero p{margin-top:16px; color:var(--crust-soft); max-width:56ch; font-size:1.05rem;}
+
+  .menu{padding:20px 6% 100px;}
+  .menu-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:24px; flex-wrap:wrap; gap:12px;}
+  .filters{display:flex; gap:10px;}
+  .filter-btn{
+    background:transparent; border:1.5px solid var(--crust); color:var(--crust);
+    padding:8px 16px; border-radius:20px; font-size:0.82rem; font-weight:700; cursor:pointer;
+  }
+  .filter-btn.active{background:var(--crust); color:var(--dough);}
+
+  .menu-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
+    gap:22px;
+  }
+  .pizza-card{
+    background:var(--dough);
+    border:1.5px solid var(--crust);
+    padding:24px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .pizza-emoji{font-size:2.4rem;}
+  .pizza-card h3{font-size:1.15rem;}
+  .pizza-card .desc{font-size:0.88rem; color:var(--crust-soft); min-height:2.4em;}
+  .pizza-card .cat-badge{
+    align-self:flex-start; font-size:0.68rem; padding:3px 9px; border-radius:12px; font-weight:700;
+  }
+  .cat-badge.veg{background:rgba(79,121,66,0.15); color:var(--basil);}
+  .cat-badge.non-veg{background:rgba(193,68,45,0.15); color:var(--tomato);}
+  .price-row{display:flex; justify-content:space-between; align-items:center; margin-top:auto;}
+  .price{font-family:'JetBrains Mono', monospace; font-weight:700; font-size:1.15rem;}
+  .size-select{
+    border:1.5px solid var(--line); background:transparent; padding:8px; font-size:0.82rem;
+    font-family:'Karla', sans-serif; color:var(--crust);
+  }
+  .add-btn{
+    margin-top:8px; background:var(--tomato); color:var(--dough); border:none;
+    padding:11px; font-weight:700; cursor:pointer; border-radius:2px; transition:background 0.15s ease;
+  }
+  .add-btn:hover{background:var(--tomato-dark);}
+  .empty-note{color:var(--crust-soft); padding:40px 0;}
+
+  /* CART DRAWER */
+  .overlay{
+    position:fixed; inset:0; background:rgba(58,35,23,0.4); z-index:90;
+    opacity:0; pointer-events:none; transition:opacity 0.25s ease;
+  }
+  .overlay.open{opacity:1; pointer-events:auto;}
+  .cart-drawer{
+    position:fixed; top:0; right:0; bottom:0; width:min(420px, 92vw);
+    background:var(--dough); border-left:2px solid var(--crust); z-index:100;
+    transform:translateX(100%); transition:transform 0.3s ease;
+    display:flex; flex-direction:column; padding:28px;
+  }
+  .cart-drawer.open{transform:translateX(0);}
+  .cart-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;}
+  .close-btn{background:none; border:none; font-size:1.4rem; cursor:pointer; color:var(--crust);}
+  .cart-items{flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:14px;}
+  .cart-item{display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--line); padding-bottom:12px; font-size:0.9rem;}
+  .cart-item .meta{color:var(--crust-soft); font-size:0.78rem;}
+  .cart-item .remove{background:none; border:none; color:var(--tomato); cursor:pointer; font-size:0.78rem; text-decoration:underline;}
+  .cart-total{display:flex; justify-content:space-between; padding:16px 0; border-top:2px solid var(--crust); font-weight:700; font-size:1.1rem; margin-top:12px;}
+
+  .checkout-form{display:flex; flex-direction:column; gap:12px; margin-top:10px;}
+  .checkout-form input, .checkout-form textarea{
+    border:none; border-bottom:1.5px solid var(--line); background:transparent; padding:9px 2px;
+    font-family:'Karla', sans-serif; font-size:0.95rem; color:var(--crust);
+  }
+  .checkout-form input:focus, .checkout-form textarea:focus{outline:none; border-bottom-color:var(--tomato);}
+  .place-btn{
+    background:var(--crust); color:var(--dough); border:none; padding:14px; font-weight:700;
+    cursor:pointer; border-radius:2px; margin-top:6px;
+  }
+  .place-btn:disabled{opacity:0.5; cursor:not-allowed;}
+  .order-note{font-size:0.85rem; margin-top:10px; min-height:1.2em;}
+  .order-note.ok{color:var(--basil);} .order-note.bad{color:var(--tomato);}
+
+  footer{padding:30px 6%; border-top:1px solid var(--line); font-size:0.8rem; color:var(--crust-soft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">🍕 Slice House</div>
+  <div style="display:flex; align-items:center; gap:18px;">
+    <span id="apiStatus" class="mono">Checking API…</span>
+    <button class="cart-toggle" id="cartToggle">Cart (<span id="cartCount">0</span>)</button>
+  </div>
+</header>
+
+<section class="hero">
+  <p class="eyebrow mono">Menu · updated daily</p>
+  <h1>Simple pizzas, made fresh, ordered in a minute.</h1>
+  <p>Pick a pizza, choose your size, and check out — no account needed. Every order goes straight to our kitchen.</p>
+</section>
+
+<section class="menu">
+  <div class="menu-head">
+    <h2>Today's menu</h2>
+    <div class="filters" id="filters">
+      <button class="filter-btn active" data-cat="all">All</button>
+      <button class="filter-btn" data-cat="veg">Veg</button>
+      <button class="filter-btn" data-cat="non-veg">Non-veg</button>
+    </div>
+  </div>
+  <div class="menu-grid" id="menuGrid">
+    <p class="empty-note">Loading menu…</p>
+  </div>
+</section>
+
+<footer>
+  <span>© 2026 Slice House</span>
+  <span>Prices shown are for medium size unless noted.</span>
+</footer>
+
+<div class="overlay" id="overlay"></div>
+<div class="cart-drawer" id="cartDrawer">
+  <div class="cart-head">
+    <h2>Your order</h2>
+    <button class="close-btn" id="closeCart" aria-label="Close cart">&times;</button>
+  </div>
+  <div class="cart-items" id="cartItems">
+    <p class="empty-note">Your cart is empty.</p>
+  </div>
+  <div class="cart-total">
+    <span>Total</span>
+    <span id="cartTotal">₹0.00</span>
+  </div>
+
+  <form class="checkout-form" id="checkoutForm">
+    <input type="text" id="custName" placeholder="Your name" required>
+    <input type="tel" id="custPhone" placeholder="Phone number" required>
+    <textarea id="custAddress" rows="2" placeholder="Delivery address" required></textarea>
+    <button type="submit" class="place-btn" id="placeBtn" disabled>Place order</button>
+    <p class="order-note" id="orderNote"></p>
+  </form>
+</div>
+
+<script>
+  const PIZZAS_API = '/api/pizzas';
+  const ORDERS_API = '/api/orders';
+  const SIZE_MULTIPLIER = { small: 0.8, medium: 1, large: 1.3 };
+
+  // ---- API health check ----
+  const apiStatus = document.getElementById('apiStatus');
+  fetch('/api/health').then(r => r.ok ? r.json() : Promise.reject())
+    .then(() => { apiStatus.textContent = 'API connected'; apiStatus.className = 'mono ok'; })
+    .catch(() => { apiStatus.textContent = 'API not reachable'; apiStatus.className = 'mono bad'; });
+
+  // ---- Menu loading & filtering ----
+  const menuGrid = document.getElementById('menuGrid');
+  let allPizzas = [];
+  let activeCategory = 'all';
+
+  async function loadMenu(){
+    try {
+      const res = await fetch(PIZZAS_API + '?available=true');
+      allPizzas = await res.json();
+      renderMenu();
+    } catch (err) {
+      menuGrid.innerHTML = `<p class="empty-note">Could not load menu: ${err.message}</p>`;
+    }
+  }
+
+  function renderMenu(){
+    const list = activeCategory === 'all' ? allPizzas : allPizzas.filter(p => p.category === activeCategory);
+    if (!list.length) {
+      menuGrid.innerHTML = '<p class="empty-note">No pizzas in this category right now.</p>';
+      return;
+    }
+    menuGrid.innerHTML = list.map(p => `
+      <div class="pizza-card">
+        <div class="pizza-emoji">${p.image_emoji || '🍕'}</div>
+        <span class="cat-badge ${p.category}">${p.category === 'veg' ? 'Veg' : 'Non-veg'}</span>
+        <h3>${p.name}</h3>
+        <p class="desc">${p.description || ''}</p>
+        <div class="price-row">
+          <span class="price" data-price-for="${p._id}">₹${p.price.toFixed(2)}</span>
+          <select class="size-select" data-size-for="${p._id}">
+            <option value="small">Small</option>
+            <option value="medium" selected>Medium</option>
+            <option value="large">Large</option>
+          </select>
+        </div>
+        <button class="add-btn" data-add="${p._id}">Add to cart</button>
+      </div>
+    `).join('');
+
+    // live price update on size change
+    menuGrid.querySelectorAll('.size-select').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const id = sel.dataset.sizeFor;
+        const pizza = allPizzas.find(p => p._id === id);
+        const priceEl = menuGrid.querySelector(`[data-price-for="${id}"]`);
+        priceEl.textContent = '₹' + (pizza.price * SIZE_MULTIPLIER[sel.value]).toFixed(2);
+      });
+    });
+
+    menuGrid.querySelectorAll('[data-add]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.add;
+        const pizza = allPizzas.find(p => p._id === id);
+        const size = menuGrid.querySelector(`[data-size-for="${id}"]`).value;
+        addToCart(pizza, size);
+      });
+    });
+  }
+
+  document.getElementById('filters').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('filter-btn')) return;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    activeCategory = e.target.dataset.cat;
+    renderMenu();
+  });
+
+  // ---- Cart ----
+  let cart = []; // { pizza_id, name, price (unit, size-adjusted), size, quantity }
+
+  function addToCart(pizza, size){
+    const unitPrice = Math.round(pizza.price * SIZE_MULTIPLIER[size] * 100) / 100;
+    const existing = cart.find(i => i.pizza_id === pizza._id && i.size === size);
+    if (existing) {
+      existing.quantity += 1;
+    } else {
+      cart.push({ pizza_id: pizza._id, name: pizza.name, price: unitPrice, size, quantity: 1 });
+    }
+    renderCart();
+    openCart();
+  }
+
+  function removeFromCart(index){
+    cart.splice(index, 1);
+    renderCart();
+  }
+
+  const cartItemsEl = document.getElementById('cartItems');
+  const cartTotalEl = document.getElementById('cartTotal');
+  const cartCountEl = document.getElementById('cartCount');
+  const placeBtn = document.getElementById('placeBtn');
+
+  function renderCart(){
+    cartCountEl.textContent = cart.reduce((sum, i) => sum + i.quantity, 0);
+
+    if (!cart.length) {
+      cartItemsEl.innerHTML = '<p class="empty-note">Your cart is empty.</p>';
+      cartTotalEl.textContent = '₹0.00';
+      placeBtn.disabled = true;
+      return;
+    }
+
+    cartItemsEl.innerHTML = cart.map((item, idx) => `
+      <div class="cart-item">
+        <div>
+          <div>${item.name} <span class="meta">(${item.size})</span></div>
+          <div class="meta">₹${item.price.toFixed(2)} × ${item.quantity}</div>
+          <button class="remove" data-idx="${idx}">Remove</button>
+        </div>
+        <div>₹${(item.price * item.quantity).toFixed(2)}</div>
+      </div>
+    `).join('');
+
+    const total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    cartTotalEl.textContent = '₹' + total.toFixed(2);
+    placeBtn.disabled = false;
+
+    cartItemsEl.querySelectorAll('.remove').forEach(btn => {
+      btn.addEventListener('click', () => removeFromCart(parseInt(btn.dataset.idx)));
+    });
+  }
+
+  // ---- Cart drawer open/close ----
+  const overlay = document.getElementById('overlay');
+  const cartDrawer = document.getElementById('cartDrawer');
+  function openCart(){ overlay.classList.add('open'); cartDrawer.classList.add('open'); }
+  function closeCart(){ overlay.classList.remove('open'); cartDrawer.classList.remove('open'); }
+  document.getElementById('cartToggle').addEventListener('click', openCart);
+  document.getElementById('closeCart').addEventListener('click', closeCart);
+  overlay.addEventListener('click', closeCart);
+
+  // ---- Checkout ----
+  const orderNote = document.getElementById('orderNote');
+  document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!cart.length) return;
+
+    const payload = {
+      customer_name: document.getElementById('custName').value,
+      phone: document.getElementById('custPhone').value,
+      address: document.getElementById('custAddress').value,
+      items: cart.map(i => ({ pizza_id: i.pizza_id, quantity: i.quantity, size: i.size }))
+    };
+
+    placeBtn.disabled = true;
+    orderNote.textContent = 'Placing order…'; orderNote.className = 'order-note';
+
+    try {
+      const res = await fetch(ORDERS_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error((await res.json()).error || 'Order failed');
+      const order = await res.json();
+      orderNote.textContent = `Order placed! Total ₹${order.total_amount.toFixed(2)} — we'll call you shortly.`;
+      orderNote.className = 'order-note ok';
+      cart = [];
+      renderCart();
+      document.getElementById('checkoutForm').reset();
+    } catch (err) {
+      orderNote.textContent = 'Error: ' + err.message;
+      orderNote.className = 'order-note bad';
+      placeBtn.disabled = false;
+    }
+  });
+
+  loadMenu();
+</script>
+
+</body>
+</html>
